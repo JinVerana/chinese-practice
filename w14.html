@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語詞與語法練習</title>
+<style>
+:root{
+  --bg:#faf8f4; --card:#ffffff; --ink:#222; --sub:#6b6b6b; --line:#e4dfd5;
+  --accent:#2f5d62; --accent-soft:#e8f0ef;
+  --ok:#2e7d4f; --okbg:#e7f4ec; --bad:#b3402f; --badbg:#fbeae6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  line-height:1.7;-webkit-text-size-adjust:100%}
+.wrap{max-width:680px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+header h1{font-size:18px;margin:0;font-weight:600;cursor:pointer}
+.toggles{display:flex;gap:14px;font-size:14px;color:var(--sub)}
+.toggles label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+.intro{color:var(--sub);font-size:15px;margin:0 0 18px}
+.levels{display:grid;gap:12px}
+.level{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:16px 18px;cursor:pointer;font:inherit;color:inherit}
+.level:hover{border-color:var(--accent)}
+.level b{font-size:18px}
+.level span{display:block;color:var(--sub);font-size:14px;margin-top:2px}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.meta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-bottom:14px}
+.prompt{font-size:22px;line-height:1.8;margin:6px 0 4px}
+.word{font-size:34px;font-weight:600;letter-spacing:.05em}
+.py{color:var(--sub);font-size:15px;font-weight:400;letter-spacing:0}
+.en{color:var(--sub);font-size:14px;font-weight:400;letter-spacing:0}
+.hint{color:var(--sub);font-size:14px;margin:0 0 4px}
+.blank{display:inline-block;min-width:3em;border-bottom:2px solid var(--ink);text-align:center;color:transparent;user-select:none}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;
+  background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+  font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}
+.opt.bad{border-color:var(--bad);background:var(--badbg)}
+.opt:disabled{cursor:default}
+.opt .t{flex:1}
+.fb{margin-top:18px;padding:14px 16px;border-radius:10px;font-size:15px}
+.fb.ok{background:var(--okbg)} .fb.bad{background:var(--badbg)}
+.fb .h{font-weight:600;margin-bottom:4px}
+.fb em{font-style:normal;background:#fff3b0;padding:0 2px;border-radius:3px}
+.btn{font:inherit;border:0;border-radius:10px;padding:10px 20px;background:var(--accent);color:#fff;cursor:pointer;margin-top:16px}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.score{font-size:30px;font-weight:600;margin:4px 0 12px}
+ul.miss{padding-left:20px;margin:8px 0 0;font-size:15px}
+ul.miss li{margin-bottom:6px}
+footer{margin-top:28px;color:var(--sub);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="home">語詞與語法練習</h1>
+    <div class="toggles">
+      <label><input type="checkbox" id="tpy"> 拼音</label>
+      <label><input type="checkbox" id="ten"> 英文</label>
+    </div>
+  </header>
+  <div id="app"></div>
+  <footer>資料在檔案最上方的 LESSON 區塊；換課文只需修改那一段。</footer>
+</div>
+
+<script>
+/* ================= LESSON 資料區（每週只需改這裡）=================
+   words[].s   ：例句。t 為完整句子（句中必須含該詞），d 為兩個「明顯不適合」的干擾詞。
+                 標 new:true 的是補充例句，其餘改寫自課文對話；請老師審閱。
+   words[].c   ：（選填）語塊只挖其中一部分時，填要挖空的部分，例如「氣氛僵掉」只挖「僵掉」。
+   words[].near：初階題的干擾定義會避開這些詞（近義詞，避免兩個選項都說得通）。
+   grammar[]   ：留空陣列則不顯示進階。有語法時：t="fill" 填空選句型；t="sent" 選出用法正確的句子。 */
+const LESSON = {
+ "title": "本週課文",
+ "words": [
+  {
+   "w": "嚴重",
+   "py": "yánzhòng",
+   "en": "serious",
+   "def": "事情很大、很重要，不能忽略。",
+   "near": [],
+   "s": [
+    {
+     "t": "他們昨天吵得很嚴重，大家都聽到了。",
+     "d": [
+      "相處",
+      "閃躲"
+     ]
+    },
+    {
+     "t": "他的病很嚴重，要馬上去醫院。",
+     "d": [
+      "相處",
+      "閃躲"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "追根究柢",
+   "py": "zhuīgēn jiùdǐ",
+   "en": "get to the bottom of something",
+   "def": "一直問到最細、最清楚的地方。",
+   "near": [],
+   "s": [
+    {
+     "t": "她習慣追根究柢，想把事情完全弄明白。",
+     "d": [
+      "閃躲",
+      "嚴重"
+     ]
+    },
+    {
+     "t": "小孩子常常追根究柢，一直問「為什麼」。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "和諧",
+   "py": "héxié",
+   "en": "harmony",
+   "def": "氣氛好、沒有衝突，大家相處得很舒服。",
+   "near": [
+    "自在",
+    "相處"
+   ],
+   "s": [
+    {
+     "t": "我們的文化重視和諧，說話不想太直接。",
+     "d": [
+      "吃虧",
+      "閃躲"
+     ],
+     "new": true
+    },
+    {
+     "t": "這個家很和諧，大家很少吵架。",
+     "d": [
+      "閃躲",
+      "追根究柢"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "顧慮",
+   "py": "gùlǜ",
+   "en": "to consider / to worry about",
+   "def": "擔心或考慮到某些事，所以說話、做事會小心。",
+   "near": [],
+   "s": [
+    {
+     "t": "她說話很小心，因為很顧慮別人的想法。",
+     "d": [
+      "吃虧",
+      "閃躲"
+     ]
+    },
+    {
+     "t": "他有很多顧慮，所以還不敢決定。",
+     "d": [
+      "吃虧",
+      "嚴重"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "冒犯",
+   "py": "màofàn",
+   "en": "to offend",
+   "def": "讓別人覺得不尊重、不舒服。",
+   "near": [
+    "委屈",
+    "氣氛僵掉"
+   ],
+   "s": [
+    {
+     "t": "他怕太直接會冒犯朋友。",
+     "d": [
+      "吃虧",
+      "相處"
+     ]
+    },
+    {
+     "t": "對不起，我不是故意要冒犯你。",
+     "d": [
+      "吃虧",
+      "相處"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "氣氛僵掉",
+   "py": "qìfēn jiāngdiào",
+   "en": "the atmosphere becomes awkward / tense",
+   "def": "大家突然不說話，覺得很不自然、很不舒服。",
+   "near": [
+    "冒犯"
+   ],
+   "s": [
+    {
+     "t": "她不敢說真話，怕氣氛僵掉。",
+     "d": [
+      "閃躲",
+      "吃虧"
+     ]
+    },
+    {
+     "t": "大家突然都不說話，氣氛有點僵掉了。",
+     "d": [
+      "閃躲",
+      "吃虧"
+     ],
+     "new": true
+    }
+   ],
+   "c": "僵掉",
+   "cpy": "jiāngdiào"
+  },
+  {
+   "w": "吃虧",
+   "py": "chīkuī",
+   "en": "to suffer a loss / be at a disadvantage",
+   "def": "因為不了解或經驗不夠，而受傷害、得到不好的結果。",
+   "near": [
+    "委屈"
+   ],
+   "s": [
+    {
+     "t": "他剛來台灣時不懂習慣，常常吃虧。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ]
+    },
+    {
+     "t": "不看清楚合約就簽名，以後可能會吃虧。",
+     "d": [
+      "和諧",
+      "追根究柢"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "閃躲",
+   "py": "shǎnduǒ",
+   "en": "to avoid / dodge",
+   "def": "看到事情或人不想面對，就避開。",
+   "near": [],
+   "s": [
+    {
+     "t": "她太熱情，對方反而一直閃躲。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ]
+    },
+    {
+     "t": "老師問他為什麼遲到，他低下頭，一直閃躲老師的眼睛。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "相處",
+   "py": "xiāngchǔ",
+   "en": "to get along (with)",
+   "def": "和別人一起生活、工作或來往。",
+   "near": [
+    "和諧"
+   ],
+   "s": [
+    {
+     "t": "跟不同文化的同學相處，要有耐心。",
+     "d": [
+      "嚴重",
+      "吃虧"
+     ]
+    },
+    {
+     "t": "我和室友相處得很好，常常一起吃飯。",
+     "d": [
+      "嚴重",
+      "吃虧"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "自在",
+   "py": "zìzài",
+   "en": "at ease / comfortable",
+   "def": "心裡很舒服，沒有壓力。",
+   "near": [
+    "和諧"
+   ],
+   "s": [
+    {
+     "t": "你講話很直接，可是我覺得跟你相處很自在。",
+     "d": [
+      "嚴重",
+      "追根究柢"
+     ]
+    },
+    {
+     "t": "回到家，躺在沙發上，我覺得很自在。",
+     "d": [
+      "追根究柢",
+      "冒犯"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "委屈",
+   "py": "wěiqū",
+   "en": "to feel wronged",
+   "def": "覺得自己沒有錯，卻被誤會或不公平對待，心裡難過。",
+   "near": [
+    "冒犯",
+    "吃虧"
+   ],
+   "s": [
+    {
+     "t": "我只是想幫忙，大家卻誤會我，我覺得很委屈。",
+     "d": [
+      "和諧",
+      "追根究柢"
+     ],
+     "new": true
+    },
+    {
+     "t": "他沒有做錯事，卻被老師罵了，心裡很委屈。",
+     "d": [
+      "和諧",
+      "追根究柢"
+     ],
+     "new": true
+    }
+   ]
+  },
+  {
+   "w": "故意",
+   "py": "gùyì",
+   "en": "on purpose",
+   "def": "明明知道，還是這樣做。",
+   "near": [],
+   "s": [
+    {
+     "t": "對不起，我不是故意大聲的。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ]
+    },
+    {
+     "t": "他故意不回我的訊息，想讓我生氣。",
+     "d": [
+      "嚴重",
+      "和諧"
+     ],
+     "new": true
+    }
+   ]
+  }
+ ],
+ "grammar": [
+  {
+   "p": "不是……，而是……",
+   "t": "fill",
+   "o": [
+    "不是…而是…",
+    "因為…所以…",
+    "如果…就…"
+   ],
+   "note": "「不是……，而是……」：先否定一種說法，再說出真正的情況。",
+   "q": "我＿＿＿變得不熱情，＿＿＿找到了剛剛好的距離。",
+   "full": "我不是變得不熱情，而是找到了剛剛好的距離。"
+  },
+  {
+   "p": "不是……，而是……",
+   "t": "sent",
+   "o": [
+    "他不是不想幫忙，而是不知道怎麼做。",
+    "他不是不想幫忙，是而不知道怎麼做。",
+    "他不是不想幫忙，而不是不知道怎麼做。"
+   ],
+   "note": "「而是」是一個整體，不能拆開，也不能說成「而不是」。"
+  },
+  {
+   "p": "只要……就……",
+   "t": "fill",
+   "o": [
+    "只要…就…",
+    "不是…而是…",
+    "還以為…"
+   ],
+   "note": "「只要……就……」：只需要一個條件，就能得到結果。",
+   "q": "＿＿＿他們願意聊聊，以後＿＿＿會很自在。",
+   "full": "只要他們願意聊聊，以後就會很自在。"
+  },
+  {
+   "p": "只要……就……",
+   "t": "sent",
+   "o": [
+    "只要你多練習，就會說得更好。",
+    "只要你多練習，才會說得更好。",
+    "你多練習只要，就會說得更好。"
+   ],
+   "note": "「只要……就……」不和「才」一起用；「只要」放在條件的前面。"
+  },
+  {
+   "p": "讓＋人＋V／Adj",
+   "t": "fill",
+   "o": [
+    "讓",
+    "像",
+    "只要"
+   ],
+   "note": "「讓＋人＋V／Adj」：某件事使別人有某種感覺或情況。",
+   "q": "Helena 一直問問題，＿＿＿蘭蘭壓力很大。",
+   "full": "Helena 一直問問題，讓蘭蘭壓力很大。"
+  },
+  {
+   "p": "讓＋人＋V／Adj",
+   "t": "sent",
+   "o": [
+    "太直接的話，可能會讓氣氛僵掉。",
+    "太直接的話，可能會氣氛讓僵掉。",
+    "太直接的話，可能會讓僵掉氣氛。"
+   ],
+   "note": "語序是「讓＋人／事物＋V／Adj」，「讓」放在最前面。"
+  },
+  {
+   "p": "還以為……",
+   "t": "fill",
+   "o": [
+    "還以為",
+    "只要",
+    "難怪"
+   ],
+   "note": "「還以為……」：以前想的不對，後來才發現事實不一樣。",
+   "q": "他沒有回我訊息，我＿＿＿他生氣了，原來他在睡覺。",
+   "full": "他沒有回我訊息，我還以為他生氣了，原來他在睡覺。"
+  },
+  {
+   "p": "還以為……",
+   "t": "sent",
+   "o": [
+    "我還以為今天不用上課，結果要考試。",
+    "我以為還今天不用上課，結果要考試。",
+    "我還以為今天不用上課，所以要考試。"
+   ],
+   "note": "「還以為……」後面常接「結果／原來……」，說出真正的情況，不用「所以」。"
+  },
+  {
+   "p": "V＋起來",
+   "t": "fill",
+   "o": [
+    "起來",
+    "出來",
+    "下來"
+   ],
+   "note": "「V＋起來」：從某個角度來判斷，例如看起來、吃起來、聽起來。",
+   "q": "這個菜看＿＿＿很好吃，吃＿＿＿也很好吃。",
+   "full": "這個菜看起來很好吃，吃起來也很好吃。"
+  },
+  {
+   "p": "V＋起來",
+   "t": "sent",
+   "o": [
+    "他看起來很累，我們讓他休息吧。",
+    "他起來看很累，我們讓他休息吧。",
+    "他看很累起來，我們讓他休息吧。"
+   ],
+   "note": "「起來」要緊接在動詞後面：看起來、聽起來、相處起來。"
+  },
+  {
+   "p": "難怪",
+   "t": "fill",
+   "o": [
+    "難怪",
+    "還以為",
+    "只要"
+   ],
+   "note": "「難怪」：知道原因以後，覺得結果很合理（和「怪不得」意思一樣）。",
+   "q": "他在台灣住了十年，＿＿＿中文說得這麼好。",
+   "full": "他在台灣住了十年，難怪中文說得這麼好。"
+  },
+  {
+   "p": "難怪",
+   "t": "sent",
+   "o": [
+    "他住在台灣十年了，難怪中文說得這麼好。",
+    "他住在台灣十年了，難怪因為中文說得這麼好。",
+    "難怪他住在台灣十年了，中文說得這麼好。"
+   ],
+   "note": "先說原因，再說「難怪＋結果」；「難怪」後面接結果，不接原因。"
+  },
+  {
+   "p": "對＋N＋來說",
+   "t": "fill",
+   "o": [
+    "對",
+    "讓",
+    "像"
+   ],
+   "note": "「對＋人＋來說」：從某個人的角度來看。",
+   "q": "＿＿＿Helena 來說，大聲說話只是表示熱情。",
+   "full": "對 Helena 來說，大聲說話只是表示熱情。"
+  },
+  {
+   "p": "對＋N＋來說",
+   "t": "sent",
+   "o": [
+    "對很多人來說，文化的不同不容易理解。",
+    "很多人對來說，文化的不同不容易理解。",
+    "對很多人來看，文化的不同不容易理解。"
+   ],
+   "note": "固定形式是「對＋人＋來說」，人放在「對」和「來說」中間。"
+  }
+ ]
+};
+/* ================= 以下為程式，不需修改 ================= */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ALL_LEVELS = [
+  {id:1, name:"初階", desc:"詞義：三選一，選出這個詞的意思", n:() => LESSON.words.length},
+  {id:2, name:"中階", desc:"用法：看例句，選出該填入的詞", n:() => LESSON.words.length},
+  {id:3, name:"進階", desc:"語法：選出正確的句型用法", n:() => LESSON.grammar.length}
+];
+const LEVELS = ALL_LEVELS.filter(l => l.id !== 3 || LESSON.grammar.length);
+
+let prefs = {py:true, en:false};
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('prefs') || '{}')); } catch (e) {}
+let run = null;
+
+function savePrefs(){ try { localStorage.setItem('prefs', JSON.stringify(prefs)); } catch (e) {} }
+
+/* ---------- 題目產生 ---------- */
+function buildQ(level, id, lastSent){
+  const W = LESSON.words;
+  if (level === 1) {
+    const w = W[id];
+    const isNear = o => (w.near || []).includes(o.w) || (o.near || []).includes(w.w);
+    const others = shuffle(W.filter((o, i) => i !== id && !isNear(o))).slice(0, 2);
+    const options = shuffle([{text:w.def, correct:true}, ...others.map(o => ({text:o.def, correct:false}))]);
+    return {
+      promptFn: () => `<div class="hint">這個詞是什麼意思？</div><div class="prompt"><span class="word">${esc(w.w)}</span>
+        ${prefs.py ? `<span class="py"> ${esc(w.py)}</span>` : ''}${prefs.en ? `<span class="en"> ${esc(w.en)}</span>` : ''}</div>`,
+      options,
+      fb: `<b>${esc(w.w)}</b>（${esc(w.py)}）：${esc(w.def)}<br>例：${esc(w.s[0].t)}`,
+      label: `${w.w}：${w.def}`
+    };
+  }
+  if (level === 2) {
+    const w = W[id];
+    let k = Math.floor(Math.random() * w.s.length);
+    if (w.s.length > 1 && k === lastSent) k = (k + 1) % w.s.length;
+    const s = w.s[k];
+    const byWord = x => W.find(o => o.w === x);
+    const cf = o => o.c || o.w;
+    const mk = (o, correct) => ({text:cf(o), py:o.cpy || o.py, en:o.en, correct});
+    const options = shuffle([mk(w, true), ...s.d.map(x => mk(byWord(x), false))]);
+    const blank = esc(s.t).replace(esc(cf(w)), '<span class="blank">＿＿＿</span>');
+    const full = esc(s.t).replace(esc(cf(w)), `<em>${esc(cf(w))}</em>`);
+    return {
+      sent: k,
+      prompt: `<div class="hint">選出最適合填入空格的詞</div><div class="prompt">${blank}</div>`,
+      options,
+      fb: `${full}<br><b>${esc(w.w)}</b>：${esc(w.def)}`,
+      label: s.t
+    };
+  }
+  const g = LESSON.grammar[id];
+  const options = shuffle(g.o.map((t, i) => ({text:t, correct:i === 0})));
+  if (g.t === 'fill') {
+    return {
+      prompt: `<div class="hint">選出適合填入空格的句型</div><div class="prompt">${esc(g.q).replace(/＿＿＿/g, '<span class="blank">＿＿＿</span>')}</div>`,
+      options,
+      fb: `${esc(g.full)}<br>${esc(g.note)}`,
+      label: g.full
+    };
+  }
+  return {
+    prompt: `<div class="hint">哪一句「${esc(g.p)}」用得正確？</div>`,
+    options,
+    fb: `正確：${esc(g.o[0])}<br>${esc(g.note)}`,
+    label: g.o[0]
+  };
+}
+
+/* ---------- 畫面 ---------- */
+function home(){
+  run = null;
+  $('#app').innerHTML = `<div class="card">
+    <p class="intro">${esc(LESSON.title)}：${LESSON.words.length} 個詞語${LESSON.grammar.length ? `、${new Set(LESSON.grammar.map(g => g.p)).size} 個語法` : ''}。
+    答錯的題目會再出現，直到答對為止。沒有計時，也沒有分數排行。</p>
+    <div class="levels">${LEVELS.map(l => `<button class="level" data-level="${l.id}"><b>${l.name}</b><span>${l.desc}（${l.n()} 題）</span></button>`).join('')}</div>
+  </div>`;
+}
+
+function start(level, ids){
+  ids = ids || (level === 3 ? LESSON.grammar : LESSON.words).map((_, i) => i);
+  run = {level, ids:ids.slice(), queue:shuffle(ids), total:ids.length, done:0, first:{}, last:{}, answered:false, q:null, cur:null};
+  next();
+}
+
+function next(){
+  if (!run.queue.length) return result();
+  run.cur = run.queue.shift();
+  run.q = buildQ(run.level, run.cur, run.last[run.cur]);
+  run.last[run.cur] = run.q.sent;
+  run.answered = false;
+  renderQ(-1);
+}
+
+function renderQ(picked){
+  const q = run.q;
+  const lv = LEVELS[run.level - 1];
+  const opts = q.options.map((o, i) => {
+    let cls = 'opt';
+    if (run.answered) cls += o.correct ? ' ok' : (i === picked ? ' bad' : '');
+    let inner = esc(o.text);
+    if (run.level === 2) {
+      const extra = [prefs.py ? o.py : '', prefs.en ? o.en : ''].filter(Boolean).join(' · ');
+      inner = `<span style="font-size:20px">${esc(o.text)}</span>${extra ? ` <span class="py">${esc(extra)}</span>` : ''}`;
+    }
+    return `<button class="${cls}" data-i="${i}" ${run.answered ? 'disabled' : ''}><span class="n">${i + 1}</span><span class="t">${inner}</span></button>`;
+  }).join('');
+  let fb = '';
+  if (run.answered) {
+    const ok = q.options[picked].correct;
+    fb = `<div class="fb ${ok ? 'ok' : 'bad'}"><div class="h">${ok ? '答對了' : '再想想，這題等一下會再出現'}</div>${q.fb}</div>
+      <button class="btn" id="next">下一題</button>`;
+  }
+  $('#app').innerHTML = `<div class="card">
+    <div class="bar"><i style="width:${run.done / run.total * 100}%"></i></div>
+    <div class="meta"><span>${lv.name}</span><span>已答對 ${run.done} / ${run.total}</span></div>
+    ${q.promptFn ? q.promptFn() : q.prompt}<div class="opts">${opts}</div>${fb}</div>`;
+}
+
+function answer(i){
+  if (run.answered) return;
+  run.answered = true;
+  const ok = run.q.options[i].correct;
+  if (run.first[run.cur] === undefined) run.first[run.cur] = ok;
+  if (ok) run.done++;
+  else run.queue.splice(Math.min(3, run.queue.length), 0, run.cur);
+  renderQ(i);
+}
+
+function result(){
+  const missed = run.ids.filter(id => run.first[id] === false);
+  const good = run.total - missed.length;
+  const missList = missed.map(id => `<li>${esc(buildQ(run.level, id).label)}</li>`).join('');
+  $('#app').innerHTML = `<div class="card">
+    <div class="hint">${LEVELS[run.level - 1].name}完成</div>
+    <div class="score">第一次就答對 ${good} / ${run.total}</div>
+    ${missed.length ? `<div>需要再看一下：<ul class="miss">${missList}</ul></div>` : '<div>全部第一次就答對。</div>'}
+    <div class="row">
+      ${missed.length ? `<button class="btn" id="redo-miss">只練答錯的</button>` : ''}
+      <button class="btn ${missed.length ? 'ghost' : ''}" id="redo-all">整組重練</button>
+      <button class="btn ghost" id="to-home">回首頁</button>
+    </div></div>`;
+  run.missedIds = missed;
+}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, #home');
+  if (!t) return;
+  if (t.id === 'home' || t.id === 'to-home') return home();
+  if (t.dataset.level) return start(+t.dataset.level);
+  if (t.dataset.i !== undefined && run) return answer(+t.dataset.i);
+  if (t.id === 'next') return next();
+  if (t.id === 'redo-all') return start(run.level);
+  if (t.id === 'redo-miss') return start(run.level, run.missedIds);
+});
+document.addEventListener('keydown', e => {
+  if (!run || !run.q) return;
+  if (!run.answered && /^[1-3]$/.test(e.key)) return answer(+e.key - 1);
+  if (run.answered && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next(); }
+});
+['py', 'en'].forEach(k => {
+  const el = $('#t' + k);
+  el.checked = !!prefs[k];
+  el.addEventListener('change', () => {
+    prefs[k] = el.checked; savePrefs();
+    if (run && run.q && !run.answered) renderQ(-1);
+  });
+});
+home();
+</script>
+</body>
+</html>
